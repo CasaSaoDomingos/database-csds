@@ -1,0 +1,25 @@
+# PostgreSQL 18 para desenvolvimento e para a execução reproduzível (npm run db:do-zero).
+# Porta 5433 no host para não conflitar com um Postgres local na 5432.
+services:
+  postgres:
+    image: postgres:18
+    container_name: csds-postgres
+    environment:
+      POSTGRES_USER: csds
+      POSTGRES_PASSWORD: csds
+      POSTGRES_DB: csds
+      TZ: America/Sao_Paulo
+      PGTZ: America/Sao_Paulo
+    ports:
+      - "5433:5432"
+    volumes:
+      # A partir do Postgres 18 a imagem guarda os dados em /var/lib/postgresql/18/docker.
+      - csds-pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U csds -d csds"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  csds-pgdata:

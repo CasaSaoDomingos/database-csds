@@ -1,0 +1,286 @@
+Execução reproduzível do banco CSDS (PostgreSQL 18 + Prisma 7.10)
+Início: 2026-12-03T00:16:49.839Z
+node v24.12.0
+
+### 1. Versão do Docker
+$ docker version --format client {{.Client.Version}} / server {{.Server.Version}}
+client 29.9.1 / server 29.9.1
+-> código de saída 0 (0.4s)
+
+### 2. Ambiente limpo: remove container e volume
+$ docker compose down -v --remove-orphans
+ Container csds-postgres Stopping 
+ Container csds-postgres Stopped 
+ Container csds-postgres Removing 
+ Container csds-postgres Removed 
+ Volume database-csds_csds-pgdata Removing 
+ Network database-csds_default Removing 
+ Volume database-csds_csds-pgdata Removed 
+ Network database-csds_default Removed
+-> código de saída 0 (1.5s)
+
+### 3. Sobe PostgreSQL 18 e espera o healthcheck
+$ docker compose up -d --wait
+ Network database-csds_default Creating 
+ Network database-csds_default Creating 
+ Volume database-csds_csds-pgdata Creating 
+ Volume database-csds_csds-pgdata Creating 
+ Volume database-csds_csds-pgdata Created 
+ Volume database-csds_csds-pgdata Created 
+ Network database-csds_default Created 
+ Network database-csds_default Created 
+ Container csds-postgres Creating 
+ Container csds-postgres Created 
+ Container csds-postgres Starting 
+ Container csds-postgres Started 
+ Container csds-postgres Waiting 
+ Container csds-postgres Healthy
+-> código de saída 0 (4.1s)
+
+### 4. Confere a versão do servidor
+$ docker exec -i csds-postgres psql -U csds -d csds -v ON_ERROR_STOP=1
+        server_version         
+-------------------------------
+ 18.7 (Debian 18.7-1.pgdg13+5)
+(1 row)
+-> código de saída 0 (0.4s)
+
+### 5. Versão do Prisma
+$ prisma --version
+prisma               : 7.10.0
+@prisma/client       : 7.10.0
+Operating System     : win32
+Architecture         : x64
+Node.js              : v24.12.0
+TypeScript           : unknown
+Query Compiler       : enabled
+PSL                  : @prisma/prisma-schema-wasm 7.10.0-4.0edf323efd1d98336f3f0a68684b56f689b900d3
+Schema Engine        : schema-engine-cli 0edf323efd1d98336f3f0a68684b56f689b900d3 (at node_modules\@prisma\engines\schema-engine-windows.exe)
+Default Engines Hash : 0edf323efd1d98336f3f0a68684b56f689b900d3
+Studio               : 0.33.0
+Prisma CLI Path      : .\node_modules\prisma
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma\schema.prisma.
+-> código de saída 0 (2.9s)
+
+### 6. Gera o Prisma Client
+$ prisma generate
+
+✔ Generated Prisma Client (v7.10.0) to .\node_modules\@prisma\client in 836ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma\schema.prisma.
+-> código de saída 0 (3.4s)
+
+### 7. DDL: aplica as migrations
+$ prisma migrate deploy
+Datasource "db": PostgreSQL database "csds", schema "public" at "localhost:5433"
+
+9 migrations found in prisma/migrations
+
+Applying migration `20261018145833_init`
+Applying migration `20261020022223_ficha_cadastral_minuta`
+Applying migration `20261108120000_cadastros_oficinas_usuarios`
+Applying migration `20261109120000_remarcar_cancelar_sessoes`
+Applying migration `20261109180000_auditoria`
+Applying migration `20261109180100_auditoria_imutavel`
+Applying migration `20261113120000_comportamento_presenca`
+Applying migration `20261202220038_relatorios_comportamento`
+Applying migration `20261202221039_sessoes_usuario`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261018145833_init/
+    └─ migration.sql
+  └─ 20261020022223_ficha_cadastral_minuta/
+    └─ migration.sql
+  └─ 20261108120000_cadastros_oficinas_usuarios/
+    └─ migration.sql
+  └─ 20261109120000_remarcar_cancelar_sessoes/
+    └─ migration.sql
+  └─ 20261109180000_auditoria/
+    └─ migration.sql
+  └─ 20261109180100_auditoria_imutavel/
+    └─ migration.sql
+  └─ 20261113120000_comportamento_presenca/
+    └─ migration.sql
+  └─ 20261202220038_relatorios_comportamento/
+    └─ migration.sql
+  └─ 20261202221039_sessoes_usuario/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma\schema.prisma.
+-> código de saída 0 (3.8s)
+
+### 8. Status das migrations
+$ prisma migrate status
+Datasource "db": PostgreSQL database "csds", schema "public" at "localhost:5433"
+
+9 migrations found in prisma/migrations
+
+Database schema is up to date!
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma\schema.prisma.
+-> código de saída 0 (3.5s)
+
+### 9. Schema do Prisma bate com o banco (migrate diff deve sair vazio)
+$ prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+No difference detected.
+
+Loaded Prisma config from prisma.config.ts.
+-> código de saída 0 (3.0s)
+
+### 10. DML: domínios + usuário ADMIN (prisma db seed)
+$ prisma db seed
+Running seed command `tsx prisma/seed.ts` ...
+Tabelas de domínio prontas (escolaridades, tipos de moradia, restrições alimentares).
+Admin pronto: admin@teste.csds.local (id ac1da3a8-7913-4b2c-a364-ec2730e0bd7b)
+
+The seed command has been executed.
+Loaded Prisma config from prisma.config.ts.
+-> código de saída 0 (9.6s)
+
+### 11. DML: dados de teste (sql/dml/dados-teste.sql)
+$ prisma db execute --file sql/dml/dados-teste.sql
+Script executed successfully.
+Loaded Prisma config from prisma.config.ts.
+-> código de saída 0 (3.1s)
+
+### 12. Contagem após a primeira carga
+$ docker exec -i csds-postgres psql -U csds -d csds -v ON_ERROR_STOP=1 -At
+_prisma_migrations=9 alertas_nutricionais=2 auditoria=3 criancas=8 criancas_responsaveis=9 criancas_restricoes_alimentares=2 dias_nao_letivos=2 escolaridades=5 historico_aluno=10 horarios_professores=4 horarios_recorrentes=4 justificativas=8 matriculas_oficinas=13 oficinas=4 presencas=66 registros_aula=18 registros_nutricionais=5 relatorios_comportamento=3 responsaveis=9 restricoes_alimentares=3 sessoes_oficina=25 sessoes_professores=25 sessoes_usuario=0 tipos_moradia=5 transferencias_turma=1 turmas=2 usuarios=6
+-> código de saída 0 (0.4s)
+
+### 13. Idempotência: roda os seeds e a carga de teste de novo
+$ prisma db seed
+Running seed command `tsx prisma/seed.ts` ...
+Tabelas de domínio prontas (escolaridades, tipos de moradia, restrições alimentares).
+Admin pronto: admin@teste.csds.local (id ac1da3a8-7913-4b2c-a364-ec2730e0bd7b)
+
+The seed command has been executed.
+Loaded Prisma config from prisma.config.ts.
+-> código de saída 0 (9.9s)
+
+### 14. Idempotência: carga de teste de novo
+$ prisma db execute --file sql/dml/dados-teste.sql
+Script executed successfully.
+Loaded Prisma config from prisma.config.ts.
+-> código de saída 0 (2.7s)
+
+### 15. Contagem após a segunda carga
+$ docker exec -i csds-postgres psql -U csds -d csds -v ON_ERROR_STOP=1 -At
+_prisma_migrations=9 alertas_nutricionais=2 auditoria=3 criancas=8 criancas_responsaveis=9 criancas_restricoes_alimentares=2 dias_nao_letivos=2 escolaridades=5 historico_aluno=10 horarios_professores=4 horarios_recorrentes=4 justificativas=8 matriculas_oficinas=13 oficinas=4 presencas=66 registros_aula=18 registros_nutricionais=5 relatorios_comportamento=3 responsaveis=9 restricoes_alimentares=3 sessoes_oficina=25 sessoes_professores=25 sessoes_usuario=0 tipos_moradia=5 transferencias_turma=1 turmas=2 usuarios=6
+-> código de saída 0 (0.5s)
+OK: a segunda carga não duplicou nenhum registro.
+
+### 16. Verificação: contagens, integridade, CHECKs e triggers (scripts/verificacao.sql)
+$ docker exec -i csds-postgres psql -U csds -d csds -v ON_ERROR_STOP=1
+== Versão do PostgreSQL
+                                                      version                                                       
+--------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+(1 row)
+
+== Migrations aplicadas (_prisma_migrations)
+               migration_name               | aplicada 
+--------------------------------------------+----------
+ 20261018145833_init                        | t
+ 20261020022223_ficha_cadastral_minuta      | t
+ 20261108120000_cadastros_oficinas_usuarios | t
+ 20261109120000_remarcar_cancelar_sessoes   | t
+ 20261109180000_auditoria                   | t
+ 20261109180100_auditoria_imutavel          | t
+ 20261113120000_comportamento_presenca      | t
+ 20261202220038_relatorios_comportamento    | t
+ 20261202221039_sessoes_usuario             | t
+(9 rows)
+
+== Registros por tabela
+             tabela              | registros 
+---------------------------------+-----------
+ alertas_nutricionais            |         2
+ auditoria                       |         3
+ criancas                        |         8
+ criancas_responsaveis           |         9
+ criancas_restricoes_alimentares |         2
+ dias_nao_letivos                |         2
+ escolaridades                   |         5
+ historico_aluno                 |        10
+ horarios_professores            |         4
+ horarios_recorrentes            |         4
+ justificativas                  |         8
+ matriculas_oficinas             |        13
+ oficinas                        |         4
+ presencas                       |        66
+ registros_aula                  |        18
+ registros_nutricionais          |         5
+ relatorios_comportamento        |         3
+ responsaveis                    |         9
+ restricoes_alimentares          |         3
+ sessoes_oficina                 |        25
+ sessoes_professores             |        25
+ sessoes_usuario                 |         0
+ tipos_moradia                   |         5
+ transferencias_turma            |         1
+ turmas                          |         2
+ usuarios                        |         6
+(26 rows)
+
+== Sessões por status
+  status   | count 
+-----------+-------
+ AGENDADA  |    10
+ REALIZADA |    14
+ CANCELADA |     1
+(3 rows)
+
+== Presenças por status
+  status  | count 
+----------+-------
+ PENDENTE |    28
+ PRESENTE |    30
+ FALTOU   |     8
+(3 rows)
+
+== Relatos de comportamento por andamento
+      status       | count 
+-------------------+-------
+ NOVO              |     1
+ LIDO              |     1
+ CONTATO_REALIZADO |     1
+(3 rows)
+
+== Integridade: nenhuma presença de criança sem matrícula ATIVA na oficina
+ presencas_sem_matricula 
+-------------------------
+                       0
+(1 row)
+
+== Regras do banco (cada bloco DEVE ser recusado)
+DO
+NOTICE:  OK: CHECK presencas_comportamento_faixa recusou comportamento = 9
+NOTICE:  OK: CHECK presencas_comportamento_so_presente recusou estrelas para FALTOU
+NOTICE:  OK: trigger auditoria_imutavel recusou DELETE
+NOTICE:  OK: trigger relatorio_comportamento_imutavel recusou mudar o texto
+NOTICE:  OK: CHECK relatorios_comportamento_texto_minimo recusou texto com menos de 10 caracteres
+NOTICE:  OK: mudança de andamento do relato permitida
+NOTICE:  Todas as regras do banco conferidas (alterações de teste desfeitas).
+-> código de saída 0 (0.4s)
+
+### 17. Exporta o DDL final (pg_dump --schema-only)
+$ docker exec csds-postgres pg_dump -U csds -d csds --schema-only --no-owner --no-privileges
+-> código de saída 0 (0.6s)
+DDL salvo em sql/ddl/schema-completo.sql (1636 linhas)
+
+Fim: 2026-12-03T00:17:39.925Z
+RESULTADO: SUCESSO — banco criado do zero, carga de teste aplicada e regras conferidas.

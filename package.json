@@ -1,0 +1,31 @@
+{
+  "name": "database-csds",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Modelagem, DDL (migrations Prisma) e DML (seeds) do banco PostgreSQL da Casa São Domingos",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down -v",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:status": "prisma migrate status",
+    "db:seed": "prisma db seed",
+    "db:seed:teste": "prisma db execute --file sql/dml/dados-teste.sql",
+    "db:do-zero": "node scripts/executar-do-zero.mjs"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.0",
+    "@prisma/client": "7.10.0",
+    "bcrypt": "^6.0.0",
+    "dotenv": "^17.2.3"
+  },
+  "devDependencies": {
+    "prisma": "7.10.0",
+    "tsx": "^4.20.6"
+  }
+}
