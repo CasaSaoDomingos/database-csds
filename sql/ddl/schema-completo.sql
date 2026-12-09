@@ -93,6 +93,16 @@ CREATE TYPE public."StatusSessao" AS ENUM (
 
 
 --
+-- Name: TipoFechamentoRanking; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public."TipoFechamentoRanking" AS ENUM (
+    'MENSAL',
+    'ANUAL'
+);
+
+
+--
 -- Name: auditoria_imutavel(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -109,6 +119,44 @@ BEGIN
     RETURN NEW;
   END IF;
   RAISE EXCEPTION 'A auditoria não pode ser alterada nem apagada.';
+END;
+$$;
+
+
+--
+-- Name: fechamento_ranking_imutavel(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.fechamento_ranking_imutavel() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'DELETE' THEN
+    RAISE EXCEPTION 'Um fechamento de ranking não pode ser apagado.';
+  END IF;
+  IF (NEW."tipo", NEW."ano", NEW."mes", NEW."minimoAvaliacoes", NEW."criadoPorId", NEW."createdAt")
+     IS DISTINCT FROM
+     (OLD."tipo", OLD."ano", OLD."mes", OLD."minimoAvaliacoes", OLD."criadoPorId", OLD."createdAt")
+  THEN
+    RAISE EXCEPTION 'O fechamento é imutável; apenas a reabertura é permitida.';
+  END IF;
+  IF OLD."reabertoEm" IS NOT NULL THEN
+    RAISE EXCEPTION 'Este fechamento já foi reaberto.';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
+-- Name: fechamento_ranking_item_imutavel(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.fechamento_ranking_item_imutavel() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Os itens de um fechamento de ranking são imutáveis.';
 END;
 $$;
 
@@ -297,6 +345,43 @@ CREATE TABLE public.escolaridades (
     nome text NOT NULL,
     ordem integer NOT NULL,
     baixa boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: fechamentos_ranking; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.fechamentos_ranking (
+    id text NOT NULL,
+    tipo public."TipoFechamentoRanking" NOT NULL,
+    ano integer NOT NULL,
+    mes integer,
+    "minimoAvaliacoes" integer NOT NULL,
+    "criadoPorId" text,
+    "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "motivoReabertura" text,
+    "reabertoPorId" text,
+    "reabertoEm" timestamp(3) without time zone,
+    CONSTRAINT fechamentos_ranking_mes_por_tipo CHECK ((((tipo = 'MENSAL'::public."TipoFechamentoRanking") AND ((mes >= 1) AND (mes <= 12))) OR ((tipo = 'ANUAL'::public."TipoFechamentoRanking") AND (mes IS NULL))))
+);
+
+
+--
+-- Name: fechamentos_ranking_itens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.fechamentos_ranking_itens (
+    id text NOT NULL,
+    "fechamentoId" text NOT NULL,
+    "turmaId" text NOT NULL,
+    "turmaNome" text NOT NULL,
+    posicao integer NOT NULL,
+    "criancaId" text NOT NULL,
+    media double precision NOT NULL,
+    avaliacoes integer NOT NULL,
+    "taxaPresenca" double precision,
+    CONSTRAINT fechamentos_ranking_itens_validos CHECK (((posicao >= 1) AND (avaliacoes >= 1) AND (media >= (1)::double precision) AND (media <= (5)::double precision)))
 );
 
 
@@ -669,6 +754,22 @@ ALTER TABLE ONLY public.escolaridades
 
 
 --
+-- Name: fechamentos_ranking_itens fechamentos_ranking_itens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fechamentos_ranking_itens
+    ADD CONSTRAINT fechamentos_ranking_itens_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: fechamentos_ranking fechamentos_ranking_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fechamentos_ranking
+    ADD CONSTRAINT fechamentos_ranking_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: historico_aluno historico_aluno_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -923,6 +1024,34 @@ CREATE INDEX dias_nao_letivos_data_idx ON public.dias_nao_letivos USING btree (d
 --
 
 CREATE UNIQUE INDEX escolaridades_nome_key ON public.escolaridades USING btree (nome);
+
+
+--
+-- Name: fechamentos_ranking_ano_mes_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX fechamentos_ranking_ano_mes_idx ON public.fechamentos_ranking USING btree (ano, mes);
+
+
+--
+-- Name: fechamentos_ranking_ativo_unico; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX fechamentos_ranking_ativo_unico ON public.fechamentos_ranking USING btree (tipo, ano, COALESCE(mes, 0)) WHERE ("reabertoEm" IS NULL);
+
+
+--
+-- Name: fechamentos_ranking_itens_fechamentoId_turmaId_posicao_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "fechamentos_ranking_itens_fechamentoId_turmaId_posicao_idx" ON public.fechamentos_ranking_itens USING btree ("fechamentoId", "turmaId", posicao);
+
+
+--
+-- Name: fechamentos_ranking_tipo_ano_mes_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX fechamentos_ranking_tipo_ano_mes_idx ON public.fechamentos_ranking USING btree (tipo, ano, mes);
 
 
 --
@@ -1199,6 +1328,20 @@ CREATE TRIGGER auditoria_imutavel BEFORE DELETE OR UPDATE ON public.auditoria FO
 
 
 --
+-- Name: fechamentos_ranking fechamento_ranking_imutavel; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER fechamento_ranking_imutavel BEFORE DELETE OR UPDATE ON public.fechamentos_ranking FOR EACH ROW EXECUTE FUNCTION public.fechamento_ranking_imutavel();
+
+
+--
+-- Name: fechamentos_ranking_itens fechamento_ranking_item_imutavel; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER fechamento_ranking_item_imutavel BEFORE DELETE OR UPDATE ON public.fechamentos_ranking_itens FOR EACH ROW EXECUTE FUNCTION public.fechamento_ranking_item_imutavel();
+
+
+--
 -- Name: relatorios_comportamento relatorio_comportamento_imutavel; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -1315,6 +1458,46 @@ ALTER TABLE ONLY public.criancas
 
 ALTER TABLE ONLY public.dias_nao_letivos
     ADD CONSTRAINT "dias_nao_letivos_turmaId_fkey" FOREIGN KEY ("turmaId") REFERENCES public.turmas(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- Name: fechamentos_ranking fechamentos_ranking_criadoPorId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fechamentos_ranking
+    ADD CONSTRAINT "fechamentos_ranking_criadoPorId_fkey" FOREIGN KEY ("criadoPorId") REFERENCES public.usuarios(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+
+--
+-- Name: fechamentos_ranking_itens fechamentos_ranking_itens_criancaId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fechamentos_ranking_itens
+    ADD CONSTRAINT "fechamentos_ranking_itens_criancaId_fkey" FOREIGN KEY ("criancaId") REFERENCES public.criancas(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: fechamentos_ranking_itens fechamentos_ranking_itens_fechamentoId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fechamentos_ranking_itens
+    ADD CONSTRAINT "fechamentos_ranking_itens_fechamentoId_fkey" FOREIGN KEY ("fechamentoId") REFERENCES public.fechamentos_ranking(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- Name: fechamentos_ranking_itens fechamentos_ranking_itens_turmaId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fechamentos_ranking_itens
+    ADD CONSTRAINT "fechamentos_ranking_itens_turmaId_fkey" FOREIGN KEY ("turmaId") REFERENCES public.turmas(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: fechamentos_ranking fechamentos_ranking_reabertoPorId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.fechamentos_ranking
+    ADD CONSTRAINT "fechamentos_ranking_reabertoPorId_fkey" FOREIGN KEY ("reabertoPorId") REFERENCES public.usuarios(id) ON UPDATE CASCADE ON DELETE SET NULL;
 
 
 --
