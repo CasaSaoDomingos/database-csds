@@ -272,7 +272,6 @@ CREATE TABLE public.criancas (
     nacionalidade character varying(60),
     "nomeMae" character varying(150),
     "nomePai" character varying(150),
-    "nomeSocial" text,
     "paisOrigem" character varying(60),
     "parentescoResponsavel" character varying(40),
     "pessoasAutorizadasBuscar" text,
@@ -293,7 +292,25 @@ CREATE TABLE public.criancas (
     "tratamentoMedico" text,
     uf character varying(2),
     "ufNascimento" character varying(2),
-    "usoMedicamentosControlados" boolean DEFAULT false NOT NULL
+    "usoMedicamentosControlados" boolean DEFAULT false NOT NULL,
+    "autorizaDeslocamento" boolean DEFAULT false NOT NULL,
+    "autorizaUsoImagem" boolean DEFAULT false NOT NULL,
+    "emergenciaNome" character varying(150),
+    "emergenciaParentesco" character varying(40),
+    "emergenciaTelefones" character varying(150),
+    "localTrabalhoMae" character varying(150),
+    "localTrabalhoPai" character varying(150),
+    "medicamentoControlado" character varying(150),
+    "medicamentoDosagem" character varying(100),
+    "medicamentoHorario" character varying(100),
+    "nomeSocialMae" character varying(150),
+    "nomeSocialPai" character varying(150),
+    "nomeSocialResponsavel" character varying(150),
+    numero character varying(10),
+    "providenciasTratamento" text,
+    "resideCom" character varying(150),
+    "telefoneFixo" character varying(10),
+    "zonaRural" boolean DEFAULT false NOT NULL
 );
 
 

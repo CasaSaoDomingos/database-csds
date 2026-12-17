@@ -51,7 +51,7 @@ ON CONFLICT DO NOTHING;
 -- Crianças (ficha cadastral) — 8 alunos: 4 de manhã, 3 à tarde, 1 sem turma
 -- -----------------------------------------------------------------------------
 INSERT INTO "criancas" (
-  "id", "nome", "nomeSocial", "dataNascimento", "ativo", "dataIngresso", "dataDesligamento",
+  "id", "nome", "dataNascimento", "ativo", "dataIngresso", "dataDesligamento",
   "consentimentoLgpd", "consentimentoLgpdData", "cpf", "sexo", "corRaca", "nacionalidade",
   "municipioNascimento", "ufNascimento", "recebeBolsaFamilia", "possuiDeficiencia", "descricaoDeficiencia",
   "nomeMae", "escolaridadeMaeId", "profissaoMae", "nomePai", "escolaridadePaiId", "profissaoPai",
@@ -60,49 +60,49 @@ INSERT INTO "criancas" (
   "asma", "usoMedicamentosControlados", "tratamentoMedico",
   "turmaId", "criadoPorId", "updatedAt"
 ) VALUES
-  ('50000000-0000-4000-8000-000000000001', 'Ana Clara Souza', NULL, CURRENT_DATE - INTERVAL '8 years 3 months', true, CURRENT_DATE - INTERVAL '1 year', NULL,
+  ('50000000-0000-4000-8000-000000000001', 'Ana Clara Souza', CURRENT_DATE - INTERVAL '8 years 3 months', true, CURRENT_DATE - INTERVAL '1 year', NULL,
    true, now() - INTERVAL '1 year', '00000000101', 'F', 'Parda', 'Brasileira', 'Itajaí', 'SC', true, false, NULL,
    'Maria Souza', (SELECT "id" FROM "escolaridades" WHERE "nome" = 'Fundamental incompleto'), 'Diarista',
    'José Souza', (SELECT "id" FROM "escolaridades" WHERE "nome" = 'Fundamental completo'), 'Pedreiro',
    5, (SELECT "id" FROM "tipos_moradia" WHERE "nome" = 'Alugada'), 'Rua das Flores, 10', 'São Vicente', 'Itajaí', 'SC', '88309000', '47988880001',
    'EEB Professora Teste', 'Itajaí', '3º ano', false, 'Mãe e avó', false, false, NULL,
    '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now()),
-  ('50000000-0000-4000-8000-000000000002', 'Bruno Henrique Lima', NULL, CURRENT_DATE - INTERVAL '9 years 1 month', true, CURRENT_DATE - INTERVAL '2 years', NULL,
+  ('50000000-0000-4000-8000-000000000002', 'Bruno Henrique Lima', CURRENT_DATE - INTERVAL '9 years 1 month', true, CURRENT_DATE - INTERVAL '2 years', NULL,
    true, now() - INTERVAL '2 years', '00000000102', 'M', 'Preta', 'Brasileira', 'Itajaí', 'SC', true, false, NULL,
    'Joana Lima', (SELECT "id" FROM "escolaridades" WHERE "nome" = 'Não estudou'), 'Do lar',
    NULL, NULL, NULL,
    6, (SELECT "id" FROM "tipos_moradia" WHERE "nome" = 'Improvisada ou precária'), 'Servidão Um, s/n', 'Cordeiros', 'Itajaí', 'SC', '88311000', '47988880002',
    'EEB Professora Teste', 'Itajaí', '4º ano', true, 'Mãe', true, false, 'Bombinha para asma em crises.',
    '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now()),
-  ('50000000-0000-4000-8000-000000000003', 'Carlos Eduardo Pereira', NULL, CURRENT_DATE - INTERVAL '10 years 6 months', true, CURRENT_DATE - INTERVAL '8 months', NULL,
+  ('50000000-0000-4000-8000-000000000003', 'Carlos Eduardo Pereira', CURRENT_DATE - INTERVAL '10 years 6 months', true, CURRENT_DATE - INTERVAL '8 months', NULL,
    true, now() - INTERVAL '8 months', '00000000103', 'M', 'Branca', 'Brasileira', 'Navegantes', 'SC', false, false, NULL,
    'Patrícia Pereira', (SELECT "id" FROM "escolaridades" WHERE "nome" = 'Ensino médio'), 'Atendente',
    'Roberto Pereira', (SELECT "id" FROM "escolaridades" WHERE "nome" = 'Ensino médio'), 'Motorista',
    4, (SELECT "id" FROM "tipos_moradia" WHERE "nome" = 'Financiada'), 'Rua Brusque, 200', 'São Vicente', 'Itajaí', 'SC', '88309100', '47988880003',
    'EM Escola Teste', 'Itajaí', '5º ano', false, 'Pai e mãe', false, false, NULL,
    '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now()),
-  ('50000000-0000-4000-8000-000000000004', 'Daniela Oliveira', 'Dani', CURRENT_DATE - INTERVAL '7 years 9 months', true, CURRENT_DATE - INTERVAL '3 months', NULL,
+  ('50000000-0000-4000-8000-000000000004', 'Daniela Oliveira', CURRENT_DATE - INTERVAL '7 years 9 months', true, CURRENT_DATE - INTERVAL '3 months', NULL,
    true, now() - INTERVAL '3 months', '00000000104', 'F', 'Parda', 'Venezuelana', NULL, NULL, false, true, 'TDAH com acompanhamento no CAPSi.',
    'Yelitza Oliveira', (SELECT "id" FROM "escolaridades" WHERE "nome" = 'Ensino superior'), 'Costureira',
    NULL, NULL, NULL,
    3, (SELECT "id" FROM "tipos_moradia" WHERE "nome" = 'Cedida'), 'Rua Uruguai, 55', 'Cidade Nova', 'Itajaí', 'SC', '88308000', '47988880004',
    'EEB Professora Teste', 'Itajaí', '2º ano', true, 'Mãe', false, true, 'Uso de metilfenidato.',
    '20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', now()),
-  ('50000000-0000-4000-8000-000000000005', 'Eduarda Santos', NULL, CURRENT_DATE - INTERVAL '11 years 2 months', true, CURRENT_DATE - INTERVAL '3 years', NULL,
+  ('50000000-0000-4000-8000-000000000005', 'Eduarda Santos', CURRENT_DATE - INTERVAL '11 years 2 months', true, CURRENT_DATE - INTERVAL '3 years', NULL,
    true, now() - INTERVAL '3 years', '00000000105', 'F', 'Preta', 'Brasileira', 'Itajaí', 'SC', true, false, NULL,
    'Luciana Santos', (SELECT "id" FROM "escolaridades" WHERE "nome" = 'Fundamental incompleto'), 'Auxiliar de limpeza',
    'Marcos Santos', (SELECT "id" FROM "escolaridades" WHERE "nome" = 'Não estudou'), 'Catador',
    7, (SELECT "id" FROM "tipos_moradia" WHERE "nome" = 'Improvisada ou precária'), 'Beco Dois, 3', 'Cordeiros', 'Itajaí', 'SC', '88311100', '47988880005',
    'EM Escola Teste', 'Itajaí', '6º ano', false, 'Mãe, pai e tia', false, false, NULL,
    '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', now()),
-  ('50000000-0000-4000-8000-000000000006', 'Felipe Andrade', NULL, CURRENT_DATE - INTERVAL '9 years 8 months', true, CURRENT_DATE - INTERVAL '1 year 6 months', NULL,
+  ('50000000-0000-4000-8000-000000000006', 'Felipe Andrade', CURRENT_DATE - INTERVAL '9 years 8 months', true, CURRENT_DATE - INTERVAL '1 year 6 months', NULL,
    true, now() - INTERVAL '1 year 6 months', '00000000106', 'M', 'Parda', 'Brasileira', 'Itajaí', 'SC', false, false, NULL,
    'Cristiane Andrade', (SELECT "id" FROM "escolaridades" WHERE "nome" = 'Fundamental completo'), 'Operadora de caixa',
    NULL, NULL, NULL,
    4, (SELECT "id" FROM "tipos_moradia" WHERE "nome" = 'Própria'), 'Rua Itália, 80', 'São Vicente', 'Itajaí', 'SC', '88309200', '47988880006',
    'EEB Professora Teste', 'Itajaí', '4º ano', false, 'Mãe e avô', false, false, NULL,
    '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', now()),
-  ('50000000-0000-4000-8000-000000000007', 'Gabriela Costa', NULL, CURRENT_DATE - INTERVAL '8 years', true, CURRENT_DATE - INTERVAL '6 months', NULL,
+  ('50000000-0000-4000-8000-000000000007', 'Gabriela Costa', CURRENT_DATE - INTERVAL '8 years', true, CURRENT_DATE - INTERVAL '6 months', NULL,
    true, now() - INTERVAL '6 months', '00000000107', 'F', 'Branca', 'Brasileira', 'Balneário Camboriú', 'SC', true, false, NULL,
    'Fernanda Costa', (SELECT "id" FROM "escolaridades" WHERE "nome" = 'Ensino médio'), 'Recepcionista',
    NULL, NULL, NULL,
@@ -110,13 +110,34 @@ INSERT INTO "criancas" (
    'EM Escola Teste', 'Itajaí', '3º ano', false, 'Mãe', false, false, NULL,
    '20000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000001', now()),
   -- Cadastro recente, ainda sem turma definida pela coordenação.
-  ('50000000-0000-4000-8000-000000000008', 'Heitor Ramos', NULL, CURRENT_DATE - INTERVAL '6 years 10 months', true, CURRENT_DATE - INTERVAL '5 days', NULL,
+  ('50000000-0000-4000-8000-000000000008', 'Heitor Ramos', CURRENT_DATE - INTERVAL '6 years 10 months', true, CURRENT_DATE - INTERVAL '5 days', NULL,
    true, now() - INTERVAL '5 days', NULL, 'M', 'Parda', 'Brasileira', 'Itajaí', 'SC', false, false, NULL,
    'Sandra Ramos', NULL, NULL, NULL, NULL, NULL,
    NULL, NULL, NULL, 'São Vicente', 'Itajaí', 'SC', NULL, '47988880008',
    NULL, NULL, '1º ano', false, NULL, false, false, NULL,
    NULL, '10000000-0000-4000-8000-000000000001', now())
 ON CONFLICT DO NOTHING;
+
+-- Campos da ficha em papel (2026): nome social dos adultos, emergência, termo de imagem
+-- e medicamento controlado. UPDATE: pode rodar de novo sem duplicar nada.
+UPDATE "criancas" SET
+  "nomeSocialMae" = NULL, "localTrabalhoMae" = 'Residências no Centro', "localTrabalhoPai" = 'Obra no Fazenda',
+  "resideCom" = 'Pai, mãe e avó', "numero" = '10', "zonaRural" = false, "telefoneFixo" = '4733330001',
+  "autorizaUsoImagem" = true, "autorizaDeslocamento" = true,
+  "emergenciaNome" = 'Rita Souza', "emergenciaParentesco" = 'Avó', "emergenciaTelefones" = '(47) 98888-0101'
+WHERE "id" = '50000000-0000-4000-8000-000000000001';
+
+UPDATE "criancas" SET
+  "resideCom" = 'Mãe e irmãos', "autorizaUsoImagem" = false, "autorizaDeslocamento" = true,
+  "emergenciaNome" = 'Vizinha Cláudia', "emergenciaParentesco" = 'Vizinha', "emergenciaTelefones" = '(47) 98888-0202',
+  "providenciasTratamento" = 'Em crise de asma, usar a bombinha e avisar a mãe.'
+WHERE "id" = '50000000-0000-4000-8000-000000000002';
+
+UPDATE "criancas" SET
+  "nomeSocialResponsavel" = 'Lia Oliveira', "responsavelNome" = 'Luis Oliveira', "parentescoResponsavel" = 'Tio',
+  "autorizaUsoImagem" = true, "autorizaDeslocamento" = false,
+  "medicamentoControlado" = 'Metilfenidato', "medicamentoDosagem" = '10 mg', "medicamentoHorario" = '7h, antes da escola'
+WHERE "id" = '50000000-0000-4000-8000-000000000004';
 
 -- Restrições alimentares (domínio criado pelo seed-dominios.ts)
 INSERT INTO "criancas_restricoes_alimentares" ("criancaId", "restricaoId")

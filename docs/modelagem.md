@@ -20,7 +20,7 @@ regras que o Prisma não expressa (CHECKs e triggers) estão escritas à mão na
 |---|---|
 | Login, sessão persistente e logout | `usuarios`, `sessoes_usuario` |
 | Gestão de usuários (coordenação/admin) | `usuarios` (`role`: PROFESSOR, COORDENADOR, ADMIN) |
-| Ficha cadastral da criança | `criancas`, `escolaridades`, `tipos_moradia`, `restricoes_alimentares`, `criancas_restricoes_alimentares` |
+| Ficha cadastral da criança (segue a ficha em papel da Casa, 2026) | `criancas`, `escolaridades`, `tipos_moradia`, `restricoes_alimentares`, `criancas_restricoes_alimentares` |
 | Responsáveis e contatos | `responsaveis`, `criancas_responsaveis` |
 | Turmas e transferência de turma | `turmas`, `transferencias_turma` |
 | Catálogo de oficinas e matrículas | `oficinas`, `matriculas_oficinas` |
@@ -116,6 +116,9 @@ erDiagram
         string cpf UK
         bool consentimentoLgpd
         bool recebeBolsaFamilia
+        bool autorizaUsoImagem
+        bool autorizaDeslocamento
+        string emergenciaNome
         uuid escolaridadeMaeId FK
         uuid tipoMoradiaId FK
         uuid turmaId FK
@@ -277,6 +280,12 @@ erDiagram
 
 Todas essas regras são testadas a cada execução de `npm run db:do-zero` (`scripts/verificacao.sql`).
 
+## Nome social
+
+Só os adultos da ficha têm nome social (`nomeSocialMae`, `nomeSocialPai`, `nomeSocialResponsavel`, opcionais).
+A criança não tem: os alunos têm de 7 a 15 anos. A migration `20261217120000_ficha_cadastral_completa`
+removeu a coluna `criancas.nomeSocial`.
+
 ## Dados de teste (`sql/dml/dados-teste.sql`)
 
 Dados fictícios pensados para exercitar cada tela:
@@ -284,7 +293,9 @@ Dados fictícios pensados para exercitar cada tela:
 - **Usuários:** 1 coordenadora, 3 professores ativos e 1 desligada (senha de teste `Teste@123`), além do ADMIN do seed.
 - **Turmas:** Manhã e Tarde. **Oficinas:** Judô, Reforço Pedagógico, Música e Teatro (inativa).
 - **Crianças:** 8 com ficha completa e variada (bolsa família, deficiência, asma, nacionalidade estrangeira,
-  moradia precária), sendo uma ainda sem turma. Todas têm responsável vinculado.
+  moradia precária), sendo uma ainda sem turma. Todas têm responsável vinculado. Três têm também os campos
+  da ficha de 2026: contato de emergência, autorizações de imagem e deslocamento, nome social de um
+  responsável e medicamento controlado.
 - **Matrículas:** ativas, uma pausada e uma encerrada.
 - **Calendário:** 4 modelos semanais, um feriado geral e um recesso só da Tarde, além de sessões geradas
   de 4 semanas atrás até 2 semanas à frente. Há uma cancelada, uma remarcada e uma avulsa.
