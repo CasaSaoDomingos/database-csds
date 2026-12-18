@@ -1,7 +1,7 @@
 # Modelagem de dados — Core CSDS
 
 Banco **PostgreSQL 18**, modelado com **Prisma 7.10** (`prisma/schema.prisma`).
-São **26 tabelas** e **6 enums**. O DDL é gerado pelas migrations em `prisma/migrations/`;
+São **34 tabelas** e **9 enums**. O DDL é gerado pelas migrations em `prisma/migrations/`;
 regras que o Prisma não expressa (CHECKs e triggers) estão escritas à mão nas próprias migrations.
 
 ## Convenções
@@ -32,6 +32,11 @@ regras que o Prisma não expressa (CHECKs e triggers) estão escritas à mão na
 | Relatos de comportamento e contato com a família | `relatorios_comportamento` |
 | Linha do tempo do aluno | `historico_aluno` |
 | Saúde e nutrição | `registros_nutricionais`, `alertas_nutricionais` |
+| Planos alimentares e metas nutricionais | `planos_alimentares`, `metas_nutricionais` |
+| Ranking de comportamento e fechamento do período | `fechamentos_ranking`, `fechamentos_ranking_itens` |
+| Recuperação de senha por e-mail | `tokens_recuperacao_senha` (só o hash SHA-256 do token) |
+| Parametrizações do sistema e categoria das oficinas | `parametros_sistema` (linha única), `oficinas.categoria` |
+| Integração com os outros módulos (API Key) | `chaves_integracao` (só o hash da chave), `eventos_integracao` |
 | Auditoria | `auditoria` |
 
 ## Diagrama entidade-relacionamento
@@ -84,6 +89,11 @@ erDiagram
 
     criancas ||--o{ registros_nutricionais : medida
     criancas ||--o{ alertas_nutricionais : alerta
+    criancas ||--o{ planos_alimentares : "segue"
+    criancas ||--o{ metas_nutricionais : "tem meta"
+    usuarios ||--o{ tokens_recuperacao_senha : "pede nova senha"
+    usuarios ||--o{ parametros_sistema : "atualiza"
+    criancas ||--o{ eventos_integracao : "citada em"
     usuarios |o--o{ auditoria : "ação de"
 
     usuarios {
@@ -254,6 +264,42 @@ erDiagram
         bool resolvido
         uuid criancaId FK
     }
+    planos_alimentares {
+        uuid id PK
+        uuid criancaId FK
+        date vigenteDe
+        date vigenteAte
+        bool ativo "um ativo por criança"
+    }
+    metas_nutricionais {
+        uuid id PK
+        uuid criancaId FK
+        enum tipo "PESO | IMC"
+        decimal valorAlvo
+        date prazo
+        enum situacao
+    }
+    tokens_recuperacao_senha {
+        uuid id PK
+        uuid usuarioId FK
+        string tokenHash UK "SHA-256"
+        datetime expiraEm
+    }
+    parametros_sistema {
+        int id PK "sempre 1"
+        int limiteFaltasPercentual
+        string categoriasOficina "lista"
+    }
+    chaves_integracao {
+        uuid id PK
+        string moduloOrigem UK
+        string apiKeyHash UK
+    }
+    eventos_integracao {
+        uuid id PK
+        string moduloOrigem
+        uuid criancaId FK
+    }
     auditoria {
         uuid id PK
         string acao
@@ -277,6 +323,13 @@ erDiagram
 | Texto, criança, sessão e autor do relato são imutáveis; relato não é apagado | trigger `relatorio_comportamento_imutavel` |
 | Auditoria não é alterada nem apagada | trigger `auditoria_imutavel` |
 | Sessão com chamada não é apagada; criança com relato/histórico não é apagada | `ON DELETE RESTRICT` |
+| Parametrizações têm uma linha só | `CHECK parametros_sistema_linha_unica` (`id = 1`) |
+| Limite de faltas entre 0 e 100% | `CHECK parametros_sistema_limite_faltas` |
+| Ano letivo e faixa de idade coerentes (início antes do fim, mínima ≤ máxima) | `CHECK parametros_sistema_ano_letivo`, `CHECK parametros_sistema_idades` |
+| No máximo um plano alimentar ativo por criança | índice único parcial `planos_alimentares_um_ativo_por_crianca` |
+| Fim da vigência do plano não vem antes do início | `CHECK planos_alimentares_vigencia` |
+| Meta nutricional com valor-alvo positivo | `CHECK metas_nutricionais_valor_alvo` |
+| Uma chave de integração por módulo; token e chave guardados só como hash | `UNIQUE (moduloOrigem)`, `UNIQUE (apiKeyHash)`, `UNIQUE (tokenHash)` |
 
 Todas essas regras são testadas a cada execução de `npm run db:do-zero` (`scripts/verificacao.sql`).
 
@@ -303,5 +356,10 @@ Dados fictícios pensados para exercitar cada tela:
   Há justificativas nos três status e notas de aula no Reforço.
 - **Relatos de comportamento:** um em cada etapa (NOVO, LIDO, CONTATO_REALIZADO).
 - **Histórico, transferência de turma, medições nutricionais com alertas e auditoria.**
+- **Nutrição:** um plano alimentar encerrado e um ativo, uma meta de peso em andamento e uma de IMC atingida.
+- **Parametrizações:** ano letivo do ano corrente, limite de faltas de 25%, categorias Esporte, Educação e Arte
+  (já aplicadas às oficinas), idade de 6 a 15 anos e até 3 oficinas por criança.
+- Tokens de recuperação de senha e chaves de integração **não** têm carga de teste: guardam hashes de segredos
+  e são criados pela API.
 
 As datas são relativas a `CURRENT_DATE`, então sempre há aulas passadas e futuras, qualquer que seja o dia da execução.

@@ -38,6 +38,18 @@ CREATE TYPE public."Parentesco" AS ENUM (
 
 
 --
+-- Name: SituacaoMetaNutricional; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public."SituacaoMetaNutricional" AS ENUM (
+    'EM_ANDAMENTO',
+    'ATINGIDA',
+    'NAO_ATINGIDA',
+    'CANCELADA'
+);
+
+
+--
 -- Name: StatusJustificativa; Type: TYPE; Schema: public; Owner: -
 --
 
@@ -99,6 +111,16 @@ CREATE TYPE public."StatusSessao" AS ENUM (
 CREATE TYPE public."TipoFechamentoRanking" AS ENUM (
     'MENSAL',
     'ANUAL'
+);
+
+
+--
+-- Name: TipoMetaNutricional; Type: TYPE; Schema: public; Owner: -
+--
+
+CREATE TYPE public."TipoMetaNutricional" AS ENUM (
+    'PESO',
+    'IMC'
 );
 
 
@@ -235,6 +257,22 @@ CREATE TABLE public.auditoria (
 
 
 --
+-- Name: chaves_integracao; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.chaves_integracao (
+    id text NOT NULL,
+    "moduloOrigem" character varying(60) NOT NULL,
+    "apiKeyHash" character varying(64) NOT NULL,
+    prefixo character varying(12) NOT NULL,
+    ativo boolean DEFAULT true NOT NULL,
+    "ultimoUsoEm" timestamp(3) without time zone,
+    "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "updatedAt" timestamp(3) without time zone NOT NULL
+);
+
+
+--
 -- Name: criancas; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -366,6 +404,22 @@ CREATE TABLE public.escolaridades (
 
 
 --
+-- Name: eventos_integracao; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.eventos_integracao (
+    id text NOT NULL,
+    "moduloOrigem" character varying(60) NOT NULL,
+    "tipoEvento" character varying(60) NOT NULL,
+    "criancaId" text,
+    payload jsonb NOT NULL,
+    "dataHora" timestamp(3) without time zone NOT NULL,
+    status character varying(20) DEFAULT 'RECEBIDO'::character varying NOT NULL,
+    "recebidoEm" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
 -- Name: fechamentos_ranking; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -483,6 +537,28 @@ CREATE TABLE public.matriculas_oficinas (
 
 
 --
+-- Name: metas_nutricionais; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.metas_nutricionais (
+    id text NOT NULL,
+    "criancaId" text NOT NULL,
+    tipo public."TipoMetaNutricional" NOT NULL,
+    "valorInicial" numeric(5,2),
+    "valorAlvo" numeric(5,2) NOT NULL,
+    prazo date NOT NULL,
+    situacao public."SituacaoMetaNutricional" DEFAULT 'EM_ANDAMENTO'::public."SituacaoMetaNutricional" NOT NULL,
+    observacao text,
+    "criadoPorId" text,
+    "encerradaEm" timestamp(3) without time zone,
+    "encerradaPorId" text,
+    "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "updatedAt" timestamp(3) without time zone NOT NULL,
+    CONSTRAINT metas_nutricionais_valor_alvo CHECK (("valorAlvo" > (0)::numeric))
+);
+
+
+--
 -- Name: oficinas; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -494,7 +570,51 @@ CREATE TABLE public.oficinas (
     ativa boolean DEFAULT true NOT NULL,
     "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     "updatedAt" timestamp(3) without time zone NOT NULL,
-    local character varying(150)
+    local character varying(150),
+    categoria character varying(60)
+);
+
+
+--
+-- Name: parametros_sistema; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.parametros_sistema (
+    id integer DEFAULT 1 NOT NULL,
+    "anoLetivoInicio" date,
+    "anoLetivoFim" date,
+    "limiteFaltasPercentual" integer DEFAULT 25 NOT NULL,
+    "categoriasOficina" text[] DEFAULT ARRAY[]::text[],
+    "idadeMinimaMatricula" integer,
+    "idadeMaximaMatricula" integer,
+    "maxOficinasPorCrianca" integer,
+    "atualizadoPorId" text,
+    "updatedAt" timestamp(3) without time zone NOT NULL,
+    CONSTRAINT parametros_sistema_ano_letivo CHECK ((("anoLetivoInicio" IS NULL) OR ("anoLetivoFim" IS NULL) OR ("anoLetivoInicio" < "anoLetivoFim"))),
+    CONSTRAINT parametros_sistema_idades CHECK ((("idadeMinimaMatricula" IS NULL) OR ("idadeMaximaMatricula" IS NULL) OR ("idadeMinimaMatricula" <= "idadeMaximaMatricula"))),
+    CONSTRAINT parametros_sistema_limite_faltas CHECK ((("limiteFaltasPercentual" >= 0) AND ("limiteFaltasPercentual" <= 100))),
+    CONSTRAINT parametros_sistema_linha_unica CHECK ((id = 1))
+);
+
+
+--
+-- Name: planos_alimentares; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.planos_alimentares (
+    id text NOT NULL,
+    "criancaId" text NOT NULL,
+    orientacoes text NOT NULL,
+    restricoes text,
+    "vigenteDe" date NOT NULL,
+    "vigenteAte" date,
+    ativo boolean DEFAULT true NOT NULL,
+    "criadoPorId" text,
+    "encerradoEm" timestamp(3) without time zone,
+    "encerradoPorId" text,
+    "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    "updatedAt" timestamp(3) without time zone NOT NULL,
+    CONSTRAINT planos_alimentares_vigencia CHECK ((("vigenteAte" IS NULL) OR ("vigenteAte" >= "vigenteDe")))
 );
 
 
@@ -660,6 +780,20 @@ CREATE TABLE public.tipos_moradia (
 
 
 --
+-- Name: tokens_recuperacao_senha; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.tokens_recuperacao_senha (
+    id text NOT NULL,
+    "usuarioId" text NOT NULL,
+    "tokenHash" character varying(64) NOT NULL,
+    "expiraEm" timestamp(3) without time zone NOT NULL,
+    "usadoEm" timestamp(3) without time zone,
+    "createdAt" timestamp(3) without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+--
 -- Name: transferencias_turma; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -731,6 +865,14 @@ ALTER TABLE ONLY public.auditoria
 
 
 --
+-- Name: chaves_integracao chaves_integracao_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.chaves_integracao
+    ADD CONSTRAINT chaves_integracao_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: criancas criancas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -768,6 +910,14 @@ ALTER TABLE ONLY public.dias_nao_letivos
 
 ALTER TABLE ONLY public.escolaridades
     ADD CONSTRAINT escolaridades_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: eventos_integracao eventos_integracao_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.eventos_integracao
+    ADD CONSTRAINT eventos_integracao_pkey PRIMARY KEY (id);
 
 
 --
@@ -827,11 +977,35 @@ ALTER TABLE ONLY public.matriculas_oficinas
 
 
 --
+-- Name: metas_nutricionais metas_nutricionais_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.metas_nutricionais
+    ADD CONSTRAINT metas_nutricionais_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: oficinas oficinas_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.oficinas
     ADD CONSTRAINT oficinas_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: parametros_sistema parametros_sistema_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.parametros_sistema
+    ADD CONSTRAINT parametros_sistema_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: planos_alimentares planos_alimentares_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.planos_alimentares
+    ADD CONSTRAINT planos_alimentares_pkey PRIMARY KEY (id);
 
 
 --
@@ -915,6 +1089,14 @@ ALTER TABLE ONLY public.tipos_moradia
 
 
 --
+-- Name: tokens_recuperacao_senha tokens_recuperacao_senha_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tokens_recuperacao_senha
+    ADD CONSTRAINT tokens_recuperacao_senha_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: transferencias_turma transferencias_turma_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -964,6 +1146,20 @@ CREATE INDEX "auditoria_entidade_entidadeId_idx" ON public.auditoria USING btree
 --
 
 CREATE INDEX "auditoria_usuarioId_createdAt_idx" ON public.auditoria USING btree ("usuarioId", "createdAt");
+
+
+--
+-- Name: chaves_integracao_apiKeyHash_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "chaves_integracao_apiKeyHash_key" ON public.chaves_integracao USING btree ("apiKeyHash");
+
+
+--
+-- Name: chaves_integracao_moduloOrigem_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "chaves_integracao_moduloOrigem_key" ON public.chaves_integracao USING btree ("moduloOrigem");
 
 
 --
@@ -1041,6 +1237,20 @@ CREATE INDEX dias_nao_letivos_data_idx ON public.dias_nao_letivos USING btree (d
 --
 
 CREATE UNIQUE INDEX escolaridades_nome_key ON public.escolaridades USING btree (nome);
+
+
+--
+-- Name: eventos_integracao_criancaId_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "eventos_integracao_criancaId_idx" ON public.eventos_integracao USING btree ("criancaId");
+
+
+--
+-- Name: eventos_integracao_moduloOrigem_recebidoEm_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "eventos_integracao_moduloOrigem_recebidoEm_idx" ON public.eventos_integracao USING btree ("moduloOrigem", "recebidoEm");
 
 
 --
@@ -1135,6 +1345,13 @@ CREATE INDEX "matriculas_oficinas_oficinaId_status_idx" ON public.matriculas_ofi
 
 
 --
+-- Name: metas_nutricionais_criancaId_situacao_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "metas_nutricionais_criancaId_situacao_idx" ON public.metas_nutricionais USING btree ("criancaId", situacao);
+
+
+--
 -- Name: oficinas_nome_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1146,6 +1363,20 @@ CREATE UNIQUE INDEX oficinas_nome_key ON public.oficinas USING btree (nome);
 --
 
 CREATE UNIQUE INDEX oficinas_slug_key ON public.oficinas USING btree (slug);
+
+
+--
+-- Name: planos_alimentares_criancaId_ativo_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "planos_alimentares_criancaId_ativo_idx" ON public.planos_alimentares USING btree ("criancaId", ativo);
+
+
+--
+-- Name: planos_alimentares_um_ativo_por_crianca; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX planos_alimentares_um_ativo_por_crianca ON public.planos_alimentares USING btree ("criancaId") WHERE ativo;
 
 
 --
@@ -1307,6 +1538,20 @@ CREATE INDEX "sessoes_usuario_usuarioId_revogadaEm_idx" ON public.sessoes_usuari
 --
 
 CREATE UNIQUE INDEX tipos_moradia_nome_key ON public.tipos_moradia USING btree (nome);
+
+
+--
+-- Name: tokens_recuperacao_senha_tokenHash_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX "tokens_recuperacao_senha_tokenHash_key" ON public.tokens_recuperacao_senha USING btree ("tokenHash");
+
+
+--
+-- Name: tokens_recuperacao_senha_usuarioId_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX "tokens_recuperacao_senha_usuarioId_idx" ON public.tokens_recuperacao_senha USING btree ("usuarioId");
 
 
 --
@@ -1478,6 +1723,14 @@ ALTER TABLE ONLY public.dias_nao_letivos
 
 
 --
+-- Name: eventos_integracao eventos_integracao_criancaId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.eventos_integracao
+    ADD CONSTRAINT "eventos_integracao_criancaId_fkey" FOREIGN KEY ("criancaId") REFERENCES public.criancas(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+
+--
 -- Name: fechamentos_ranking fechamentos_ranking_criadoPorId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1611,6 +1864,62 @@ ALTER TABLE ONLY public.matriculas_oficinas
 
 ALTER TABLE ONLY public.matriculas_oficinas
     ADD CONSTRAINT "matriculas_oficinas_oficinaId_fkey" FOREIGN KEY ("oficinaId") REFERENCES public.oficinas(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- Name: metas_nutricionais metas_nutricionais_criadoPorId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.metas_nutricionais
+    ADD CONSTRAINT "metas_nutricionais_criadoPorId_fkey" FOREIGN KEY ("criadoPorId") REFERENCES public.usuarios(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+
+--
+-- Name: metas_nutricionais metas_nutricionais_criancaId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.metas_nutricionais
+    ADD CONSTRAINT "metas_nutricionais_criancaId_fkey" FOREIGN KEY ("criancaId") REFERENCES public.criancas(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- Name: metas_nutricionais metas_nutricionais_encerradaPorId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.metas_nutricionais
+    ADD CONSTRAINT "metas_nutricionais_encerradaPorId_fkey" FOREIGN KEY ("encerradaPorId") REFERENCES public.usuarios(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+
+--
+-- Name: parametros_sistema parametros_sistema_atualizadoPorId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.parametros_sistema
+    ADD CONSTRAINT "parametros_sistema_atualizadoPorId_fkey" FOREIGN KEY ("atualizadoPorId") REFERENCES public.usuarios(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+
+--
+-- Name: planos_alimentares planos_alimentares_criadoPorId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.planos_alimentares
+    ADD CONSTRAINT "planos_alimentares_criadoPorId_fkey" FOREIGN KEY ("criadoPorId") REFERENCES public.usuarios(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+
+--
+-- Name: planos_alimentares planos_alimentares_criancaId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.planos_alimentares
+    ADD CONSTRAINT "planos_alimentares_criancaId_fkey" FOREIGN KEY ("criancaId") REFERENCES public.criancas(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- Name: planos_alimentares planos_alimentares_encerradoPorId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.planos_alimentares
+    ADD CONSTRAINT "planos_alimentares_encerradoPorId_fkey" FOREIGN KEY ("encerradoPorId") REFERENCES public.usuarios(id) ON UPDATE CASCADE ON DELETE SET NULL;
 
 
 --
@@ -1787,6 +2096,14 @@ ALTER TABLE ONLY public.sessoes_professores
 
 ALTER TABLE ONLY public.sessoes_usuario
     ADD CONSTRAINT "sessoes_usuario_usuarioId_fkey" FOREIGN KEY ("usuarioId") REFERENCES public.usuarios(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- Name: tokens_recuperacao_senha tokens_recuperacao_senha_usuarioId_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.tokens_recuperacao_senha
+    ADD CONSTRAINT "tokens_recuperacao_senha_usuarioId_fkey" FOREIGN KEY ("usuarioId") REFERENCES public.usuarios(id) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
 --

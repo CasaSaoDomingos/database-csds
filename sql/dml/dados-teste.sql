@@ -407,6 +407,38 @@ INSERT INTO "alertas_nutricionais" ("id", "criancaId", "descricao", "resolvido",
   ('55000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000005', 'IMC acima da faixa esperada para a idade.', true, now() - INTERVAL '2 days', '10000000-0000-4000-8000-000000000001')
 ON CONFLICT DO NOTHING;
 
+-- Planos alimentares: um encerrado e o atual (só um ativo por criança, índice parcial).
+INSERT INTO "planos_alimentares" ("id", "criancaId", "orientacoes", "restricoes", "vigenteDe", "vigenteAte", "ativo", "criadoPorId", "encerradoEm", "encerradoPorId", "updatedAt") VALUES
+  ('56000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', 'Lanche com fruta e leite; evitar refrigerante.', NULL, CURRENT_DATE - 180, CURRENT_DATE - 11, false, '10000000-0000-4000-8000-000000000001', now() - INTERVAL '10 days', '10000000-0000-4000-8000-000000000001', now()),
+  ('56000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000001', 'Café da manhã reforçado e lanche com proteína nas aulas de Judô.', 'Sem lactose', CURRENT_DATE - 10, CURRENT_DATE + 80, true, '10000000-0000-4000-8000-000000000001', NULL, NULL, now())
+ON CONFLICT DO NOTHING;
+
+-- Metas nutricionais: uma em andamento e uma já encerrada como atingida.
+INSERT INTO "metas_nutricionais" ("id", "criancaId", "tipo", "valorInicial", "valorAlvo", "prazo", "situacao", "observacao", "criadoPorId", "encerradaEm", "encerradaPorId", "updatedAt") VALUES
+  ('57000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', 'PESO', 25.80, 26.50, CURRENT_DATE + 60, 'EM_ANDAMENTO', 'Ganho de peso gradual.', '10000000-0000-4000-8000-000000000001', NULL, NULL, now()),
+  ('57000000-0000-4000-8000-000000000002', '50000000-0000-4000-8000-000000000002', 'IMC', 13.50, 14.00, CURRENT_DATE - 5, 'ATINGIDA', NULL, '10000000-0000-4000-8000-000000000001', now() - INTERVAL '5 days', '10000000-0000-4000-8000-000000000001', now())
+ON CONFLICT DO NOTHING;
+
+-- -----------------------------------------------------------------------------
+-- Parametrizações (linha única, id = 1) e categoria das oficinas
+-- -----------------------------------------------------------------------------
+INSERT INTO "parametros_sistema" ("id", "anoLetivoInicio", "anoLetivoFim", "limiteFaltasPercentual", "categoriasOficina", "idadeMinimaMatricula", "idadeMaximaMatricula", "maxOficinasPorCrianca", "atualizadoPorId", "updatedAt") VALUES
+  (1, make_date(EXTRACT(YEAR FROM CURRENT_DATE)::int, 2, 1), make_date(EXTRACT(YEAR FROM CURRENT_DATE)::int, 12, 15), 25, ARRAY['Esporte', 'Educação', 'Arte'], 6, 15, 3, '10000000-0000-4000-8000-000000000001', now())
+ON CONFLICT DO NOTHING;
+
+UPDATE "oficinas" SET "categoria" = CASE "slug"
+    WHEN 'judo' THEN 'Esporte'
+    WHEN 'reforco-pedagogico' THEN 'Educação'
+    ELSE 'Arte'
+  END
+WHERE "categoria" IS NULL AND "id" IN (
+  '30000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002',
+  '30000000-0000-4000-8000-000000000003', '30000000-0000-4000-8000-000000000004');
+
+-- Tokens de recuperação de senha e chaves de integração não têm carga de teste:
+-- guardam hashes de segredos e são criados pela API (POST /auth/esqueci-senha e
+-- npm run integracao:chave no backend).
+
 -- -----------------------------------------------------------------------------
 -- Auditoria (somente inserção — trigger bloqueia UPDATE/DELETE)
 -- -----------------------------------------------------------------------------

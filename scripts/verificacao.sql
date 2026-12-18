@@ -37,6 +37,12 @@ SELECT tabela, registros FROM (
   UNION ALL SELECT 'alertas_nutricionais', count(*) FROM alertas_nutricionais
   UNION ALL SELECT 'auditoria', count(*) FROM auditoria
   UNION ALL SELECT 'sessoes_usuario', count(*) FROM sessoes_usuario
+  UNION ALL SELECT 'tokens_recuperacao_senha', count(*) FROM tokens_recuperacao_senha
+  UNION ALL SELECT 'parametros_sistema', count(*) FROM parametros_sistema
+  UNION ALL SELECT 'chaves_integracao', count(*) FROM chaves_integracao
+  UNION ALL SELECT 'eventos_integracao', count(*) FROM eventos_integracao
+  UNION ALL SELECT 'planos_alimentares', count(*) FROM planos_alimentares
+  UNION ALL SELECT 'metas_nutricionais', count(*) FROM metas_nutricionais
 ) t ORDER BY tabela;
 
 \echo '== Sessões por status'
@@ -108,7 +114,53 @@ BEGIN
   IF NOT rejeitado THEN RAISE EXCEPTION 'CHECK relatorios_comportamento_texto_minimo não bloqueou'; END IF;
   RAISE NOTICE 'OK: CHECK relatorios_comportamento_texto_minimo recusou texto com menos de 10 caracteres';
 
-  -- 6. Mudar só o andamento do relato É permitido (a transação é desfeita no fim)
+  -- 6. Parametrizações: uma linha só (id = 1)
+  BEGIN
+    INSERT INTO parametros_sistema (id, "updatedAt") VALUES (2, now());
+    rejeitado := false;
+  EXCEPTION WHEN check_violation THEN rejeitado := true;
+  END;
+  IF NOT rejeitado THEN RAISE EXCEPTION 'CHECK parametros_sistema_linha_unica não bloqueou'; END IF;
+  RAISE NOTICE 'OK: CHECK parametros_sistema_linha_unica recusou uma segunda linha';
+
+  -- 7. Limite de faltas entre 0 e 100
+  BEGIN
+    UPDATE parametros_sistema SET "limiteFaltasPercentual" = 150 WHERE id = 1;
+    rejeitado := false;
+  EXCEPTION WHEN check_violation THEN rejeitado := true;
+  END;
+  IF NOT rejeitado THEN RAISE EXCEPTION 'CHECK parametros_sistema_limite_faltas não bloqueou'; END IF;
+  RAISE NOTICE 'OK: CHECK parametros_sistema_limite_faltas recusou 150%%';
+
+  -- 8. Só um plano alimentar ativo por criança
+  BEGIN
+    INSERT INTO planos_alimentares (id, "criancaId", orientacoes, "vigenteDe", ativo, "updatedAt")
+    SELECT gen_random_uuid(), "criancaId", 'Segundo plano ativo.', CURRENT_DATE, true, now() FROM planos_alimentares WHERE ativo LIMIT 1;
+    rejeitado := false;
+  EXCEPTION WHEN unique_violation THEN rejeitado := true;
+  END;
+  IF NOT rejeitado THEN RAISE EXCEPTION 'índice planos_alimentares_um_ativo_por_crianca não bloqueou'; END IF;
+  RAISE NOTICE 'OK: índice planos_alimentares_um_ativo_por_crianca recusou um segundo plano ativo';
+
+  -- 9. Vigência do plano: fim não pode ser antes do início
+  BEGIN
+    UPDATE planos_alimentares SET "vigenteAte" = "vigenteDe" - 1 WHERE id = (SELECT id FROM planos_alimentares LIMIT 1);
+    rejeitado := false;
+  EXCEPTION WHEN check_violation THEN rejeitado := true;
+  END;
+  IF NOT rejeitado THEN RAISE EXCEPTION 'CHECK planos_alimentares_vigencia não bloqueou'; END IF;
+  RAISE NOTICE 'OK: CHECK planos_alimentares_vigencia recusou fim antes do início';
+
+  -- 10. Meta nutricional com valor-alvo positivo
+  BEGIN
+    UPDATE metas_nutricionais SET "valorAlvo" = 0 WHERE id = (SELECT id FROM metas_nutricionais LIMIT 1);
+    rejeitado := false;
+  EXCEPTION WHEN check_violation THEN rejeitado := true;
+  END;
+  IF NOT rejeitado THEN RAISE EXCEPTION 'CHECK metas_nutricionais_valor_alvo não bloqueou'; END IF;
+  RAISE NOTICE 'OK: CHECK metas_nutricionais_valor_alvo recusou valor-alvo 0';
+
+  -- 11. Mudar só o andamento do relato É permitido (a transação é desfeita no fim)
   UPDATE relatorios_comportamento SET status = 'LIDO' WHERE status = 'NOVO';
   RAISE NOTICE 'OK: mudança de andamento do relato permitida';
 
