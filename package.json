@@ -16,16 +16,21 @@
     "db:status": "prisma migrate status",
     "db:seed": "prisma db seed",
     "db:seed:teste": "prisma db execute --file sql/dml/dados-teste.sql",
+    "db:seed:demo": "tsx prisma/seed-demo.ts",
+    "db:limpar": "tsx scripts/limpar-banco.ts",
     "db:do-zero": "node scripts/executar-do-zero.mjs"
   },
   "dependencies": {
-    "@prisma/adapter-pg": "7.10.0",
-    "@prisma/client": "7.10.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "bcrypt": "^6.0.0",
     "dotenv": "^17.2.3"
   },
   "devDependencies": {
-    "prisma": "7.10.0",
+    "prisma": "7.10.1",
     "tsx": "^4.20.6"
+  },
+  "overrides": {
+    "effect": "^3.22.6"
   }
 }
