@@ -54,6 +54,7 @@ Copie `.env.example` para `.env` e ajuste os valores. Depois:
 | Comando | O que faz |
 | --- | --- |
 | `npm run db:up` / `npm run db:down` | sobe / derruba (e apaga) o PostgreSQL 18 do Docker |
+| `npm run db:generate` | gera o cliente do Prisma; rode depois de cada `npm install` (precisa do `.env`) |
 | `npm run db:migrate` | cria e aplica uma migration nova em desenvolvimento |
 | `npm run db:deploy` | aplica as migrations pendentes |
 | `npm run db:seed` | carrega os domínios e o ADMIN (`ADMIN_EMAIL`, `ADMIN_SENHA`) |
@@ -67,7 +68,23 @@ Usuários de teste: `coordenacao@`, `judo@`, `reforco@` e `musica@teste.csds.loc
 ## Dados de demonstração
 
 `npm run db:seed:demo` enche o banco para testar e apresentar o sistema. Tudo é fictício
-(nomes, CPFs, telefones, endereços) e as datas são relativas ao dia em que o comando roda:
+(nomes, CPFs, telefones, endereços) e as datas são relativas ao dia em que o comando roda.
+
+Passo a passo, com o PostgreSQL já rodando (o do Docker ou outro):
+
+```bash
+npm install
+cp .env.example .env              # DATABASE_URL, ADMIN_EMAIL e ADMIN_SENHA
+npm run db:generate               # gera o cliente do Prisma
+npm run db:deploy                 # cria ou atualiza as tabelas
+npm run db:limpar -- --confirmar  # só se o banco já tiver dados: apaga tudo
+npm run db:seed:demo
+```
+
+Use no `.env` o mesmo `DATABASE_URL` do `.env` do backend, para o sistema enxergar os dados.
+Para entrar no sistema, use um dos usuários abaixo ou o ADMIN do `.env`.
+
+O que a demonstração cria:
 
 - 10 usuários `*@demo.csds.local` (coordenação e professores), todos com a senha `Teste@123`;
 - 4 turmas, 7 oficinas (uma encerrada) e a grade semanal com os professores;
