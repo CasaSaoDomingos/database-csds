@@ -363,3 +363,20 @@ Dados fictícios pensados para exercitar cada tela:
   e são criados pela API.
 
 As datas são relativas a `CURRENT_DATE`, então sempre há aulas passadas e futuras, qualquer que seja o dia da execução.
+
+## Dados de demonstração (`prisma/seed-demo.ts`)
+
+Uma carga bem maior, para testar e apresentar o sistema cheio: 10 usuários, 4 turmas, 7 oficinas, cerca de
+50 alunos e uns 5 meses de aulas. O que ela cria e como rodar está no [README](../README.md#dados-de-demonstração).
+
+Os dados seguem as mesmas regras da API, para a tela nunca mostrar algo que o sistema não deixaria acontecer:
+
+- toda queda de IMC entre duas medições tem o seu alerta automático;
+- não há aula em dia não letivo nem chamada pendente em aula passada (só a do último dia de aula fica aberta);
+- só presente tem estrela, e a sessão com chamada completa fica `REALIZADA`;
+- cada aluno ativo está dentro da faixa de idade das parametrizações e tem no máximo o limite de matrículas;
+- auditoria e histórico usam os mesmos textos que a API grava, e nenhum registro fica com data no futuro.
+
+O script só roda num banco sem alunos. Para recomeçar, `scripts/limpar-banco.ts` (`npm run db:limpar -- --confirmar`)
+esvazia as tabelas com `TRUNCATE`, porque os triggers de imutabilidade de relatos, auditoria e fechamentos não
+deixam apagar linha a linha, e recria os domínios e o ADMIN.
