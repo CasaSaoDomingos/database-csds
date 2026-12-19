@@ -75,6 +75,9 @@ const dataBr = (d: Date) => iso(d).split("-").reverse().join("/")
 const diaDoMes = (ano: number, mes0: number, dia: number) => new Date(Date.UTC(ano, mes0, dia))
 // Instante de um horário local de Fortaleza (UTC-3 fixo) naquele dia.
 const noHorario = (d: Date, hora: string) => new Date(`${iso(d)}T${hora}:00.000-03:00`)
+// Nada fica no futuro: um instante de hoje depois de agora volta para alguns minutos atrás.
+const AGORA = new Date()
+const noPassado = (instante: Date) => (instante < AGORA ? instante : new Date(AGORA.getTime() - 5 * 60_000))
 const anosEntre = (de: Date, ate: Date) => (ate.getTime() - de.getTime()) / (365.25 * DIA_MS)
 
 // Janela de aulas: do 1º dia de 5 meses atrás até 3 semanas à frente.
@@ -299,6 +302,11 @@ diasNaoLetivos.push({
   turmaId: TURMA["Manhã A"].id,
 })
 diasNaoLetivos.push({ id: randomUUID(), data: diaUtilPerto(somarDias(hoje, 12)), descricao: "Passeio de encerramento", turmaId: null })
+// Quando a coordenação cancelou ou remarcou: dois dias antes da aula, mas nunca depois de ontem.
+const alteradaEm = (s: { data: Date; dataOriginal?: Date }) => {
+  const dia = somarDias(s.dataOriginal ?? s.data, -2)
+  return noHorario(dia < hoje ? dia : somarDias(hoje, -1), "17:00")
+}
 const naoLetivo = (data: Date, turmaId: string) =>
   diasNaoLetivos.some((d) => +d.data === +data && (d.turmaId === null || d.turmaId === turmaId))
 
@@ -823,7 +831,7 @@ async function main() {
           role: u.role,
           ativo: u.ativo,
           criadoPorId: admin.id,
-          ultimoLoginEm: u.ativo ? noHorario(somarDias(hoje, -inteiro(0, 4)), `0${inteiro(7, 9)}:${inteiro(10, 59)}`) : null,
+          ultimoLoginEm: u.ativo ? noPassado(noHorario(somarDias(hoje, -inteiro(0, 4)), `0${inteiro(7, 9)}:${inteiro(10, 59)}`)) : null,
         })),
       })
 
@@ -876,7 +884,7 @@ async function main() {
           horaFimOriginal: s.dataOriginal ? s.horario.fim : null,
           justificativaAlteracao: s.justificativaAlteracao ?? null,
           alteradaPorId: s.justificativaAlteracao ? COORD.id : null,
-          alteradaEm: s.justificativaAlteracao ? noHorario(somarDias(s.dataOriginal ?? s.data, -2), "17:00") : null,
+          alteradaEm: s.justificativaAlteracao ? alteradaEm(s) : null,
           observacao: s.horario.oficina === OF.judo && chance(0.1) ? "Lembrar de trazer o quimono." : null,
         })),
       })
@@ -1035,10 +1043,10 @@ async function main() {
           presencaId: j.presenca.id,
           motivo: j.motivo,
           status: j.status,
-          registradaPorId: COORD.id,
+          registradaPorId: j.presenca.sessao.professores[0].id, // o professor justifica na chamada
           avaliadaPorId: j.status === "PENDENTE" ? null : COORD.id,
           avaliadaEm: j.status === "PENDENTE" ? null : noHorario(somarDias(j.presenca.sessao.data, 3), "11:00"),
-          createdAt: noHorario(somarDias(j.presenca.sessao.data, 1), "08:30"),
+          createdAt: noPassado(noHorario(somarDias(j.presenca.sessao.data, 1), "08:30")),
         })),
       })
       await tx.registroAula.createMany({
@@ -1091,11 +1099,22 @@ async function main() {
           historico.push({
             criancaId: a.id,
             tipo: "Desligamento do projeto",
-            descricao: (a as Aluno & { motivoDesligamento?: string }).motivoDesligamento ?? "Desligado do projeto.",
+            descricao: "Aluno desligado do projeto.", // o mesmo texto que a API grava
             dataEvento: a.desligamento,
             automatico: true,
             registradoPorId: COORD.id,
             createdAt: noHorario(a.desligamento, "16:00"),
+          })
+        }
+        const motivo = (a as Aluno & { motivoDesligamento?: string }).motivoDesligamento
+        if (a.desligamento && motivo) {
+          historico.push({
+            criancaId: a.id,
+            tipo: "Observação de coordenação",
+            descricao: `Motivo do desligamento: ${motivo}`,
+            dataEvento: a.desligamento,
+            registradoPorId: COORD.id,
+            createdAt: noHorario(a.desligamento, "16:05"),
           })
         }
         if (a.novato || !a.turma) continue
@@ -1163,7 +1182,7 @@ async function main() {
       await tx.planoAlimentar.createMany({
         data: paraPlano.map((a, i) => {
           const encerrado = i >= 5
-          const vigenteDe = somarDias(hoje, -inteiro(30, 120))
+          const vigenteDe = somarDias(hoje, encerrado ? -inteiro(90, 150) : -inteiro(30, 120))
           return {
             criancaId: a.id,
             orientacoes: um(ORIENTACOES),
@@ -1214,7 +1233,7 @@ async function main() {
       const auditoria: Prisma.AuditoriaCreateManyInput[] = []
       for (const [i, [ano, mes0]] of meses.entries()) {
         const itens = rankingDoMes(ano, mes0)
-        const fechadoEm = noHorario(diaUtilPerto(diaDoMes(ano, mes0 + 1, 3)), "10:00")
+        const fechadoEm = noPassado(noHorario(diaUtilPerto(diaDoMes(ano, mes0 + 1, 3)), "10:00"))
         const reaberto = i === meses.length - 2
         const criar = async (createdAt: Date, extra: Partial<Prisma.FechamentoRankingCreateManyInput> = {}) => {
           const id = randomUUID()
@@ -1233,17 +1252,21 @@ async function main() {
               taxaPresenca: it.taxa,
             })),
           })
-          auditoria.push({ acao: "FECHAR", entidade: "fechamento_ranking", entidadeId: id, descricao: `Ranking mensal ${mes0 + 1}/${ano} fechado.`, usuarioId: COORD.id, createdAt })
+          auditoria.push({
+            acao: "FECHAR",
+            entidade: "fechamento_ranking",
+            entidadeId: id,
+            descricao: `Fechamento mensal ${String(mes0 + 1).padStart(2, "0")}/${ano}`,
+            usuarioId: COORD.id,
+            createdAt,
+          })
           return id
         }
         if (reaberto) {
           const reabertoEm = new Date(fechadoEm.getTime() + 2 * DIA_MS)
-          const id = await criar(fechadoEm, {
-            reabertoEm,
-            reabertoPorId: admin.id,
-            motivoReabertura: "Estrelas da turma Tarde A lançadas na aula errada; a professora corrigiu.",
-          })
-          auditoria.push({ acao: "REABRIR", entidade: "fechamento_ranking", entidadeId: id, descricao: `Ranking mensal ${mes0 + 1}/${ano} reaberto.`, usuarioId: admin.id, createdAt: reabertoEm })
+          const motivo = "Estrelas da turma Tarde A lançadas na aula errada; a professora corrigiu."
+          const id = await criar(fechadoEm, { reabertoEm, reabertoPorId: admin.id, motivoReabertura: motivo })
+          auditoria.push({ acao: "REABRIR", entidade: "fechamento_ranking", entidadeId: id, descricao: motivo, usuarioId: admin.id, createdAt: reabertoEm })
           await criar(new Date(reabertoEm.getTime() + DIA_MS))
         } else {
           await criar(fechadoEm)
@@ -1253,24 +1276,23 @@ async function main() {
       // Auditoria: amostra das ações do dia a dia
       for (const u of USUARIOS.filter((x) => x.ativo)) {
         for (let d = 0; d < 6; d++) {
-          auditoria.push({ acao: "LOGIN", entidade: "usuario", entidadeId: u.id, descricao: `Login de ${u.email}.`, usuarioId: u.id, createdAt: noHorario(somarDias(hoje, -d * inteiro(1, 3)), `0${inteiro(7, 9)}:${inteiro(10, 59)}`) })
+          auditoria.push({ acao: "LOGIN", entidade: "usuario", entidadeId: u.id, usuarioId: u.id, createdAt: noPassado(noHorario(somarDias(hoje, -d * inteiro(1, 3)), `0${inteiro(7, 9)}:${inteiro(10, 59)}`)) })
         }
       }
-      auditoria.push({ acao: "LOGIN_FALHOU", entidade: "usuario", descricao: "Senha incorreta para judo@demo.csds.local.", createdAt: noHorario(somarDias(hoje, -2), "07:52") })
-      auditoria.push({ acao: "LOGIN_FALHOU", entidade: "usuario", descricao: "E-mail não cadastrado: professora@demo.csds.local.", createdAt: noHorario(somarDias(hoje, -9), "13:20") })
+      auditoria.push({ acao: "LOGIN_FALHOU", entidade: "usuario", entidadeId: PROF.judo.id, usuarioId: PROF.judo.id, descricao: "Senha incorreta.", createdAt: noHorario(somarDias(hoje, -2), "07:52") })
+      auditoria.push({ acao: "LOGIN_FALHOU", entidade: "usuario", descricao: "E-mail não cadastrado.", createdAt: noHorario(somarDias(hoje, -9), "13:20") })
       for (const a of alunos.filter((x) => x.ingresso >= INICIO)) {
-        auditoria.push({ acao: "CRIAR", entidade: "crianca", entidadeId: a.id, descricao: `Aluno ${a.nome} cadastrado.`, usuarioId: COORD.id, createdAt: noHorario(a.ingresso, "09:00") })
+        auditoria.push({ acao: "CRIAR", entidade: "crianca", entidadeId: a.id, descricao: `Ficha de ${a.nome} cadastrada.`, usuarioId: COORD.id, createdAt: noHorario(a.ingresso, "09:00") })
       }
       for (const a of alunos.filter((x) => x.desligamento)) {
-        auditoria.push({ acao: "DESATIVAR", entidade: "crianca", entidadeId: a.id, descricao: `Aluno ${a.nome} desligado.`, usuarioId: COORD.id, createdAt: noHorario(a.desligamento!, "16:00") })
+        auditoria.push({ acao: "DESATIVAR", entidade: "crianca", entidadeId: a.id, descricao: `${a.nome} desligado(a) do projeto.`, usuarioId: COORD.id, createdAt: noHorario(a.desligamento!, "16:00") })
       }
       for (const a of embaralhar(ativosComTurma()).slice(0, 6)) {
         auditoria.push({
           acao: "EDITAR",
           entidade: "crianca",
           entidadeId: a.id,
-          descricao: `Ficha de ${a.nome} atualizada.`,
-          alteracoes: { telefoneCelular: { sensivel: true }, serie: { de: "3º ano", para: "4º ano" } },
+          alteracoes: { asma: { sensivel: true }, serie: { de: "3º ano", para: "4º ano" } },
           usuarioId: um([COORD.id, COORD2.id]),
           createdAt: noHorario(somarDias(hoje, -inteiro(2, 60)), "14:10"),
         })
@@ -1282,7 +1304,7 @@ async function main() {
           entidadeId: s.id,
           descricao: s.justificativaAlteracao,
           usuarioId: COORD.id,
-          createdAt: noHorario(somarDias(s.dataOriginal ?? s.data, -2), "17:00"),
+          createdAt: alteradaEm(s),
         })
       }
       for (const s of sessoes.filter((x) => x.status === "REALIZADA" && x.data >= somarDias(hoje, -14))) {
@@ -1290,7 +1312,11 @@ async function main() {
           acao: "REGISTRAR_PRESENCA",
           entidade: "sessao",
           entidadeId: s.id,
-          descricao: `Chamada de ${s.horario.oficina.nome} (${s.horario.turma.nome}) em ${dataBr(s.data)}.`,
+          descricao: (() => {
+            const daAula = presencas.filter((p) => p.sessao === s)
+            const presentes = daAula.filter((p) => p.status === "PRESENTE").length
+            return `${daAula.length} marcação(ões): ${presentes} presente(s), ${daAula.length - presentes} falta(s), 0 desfeita(s).`
+          })(),
           usuarioId: s.professores[0].id,
           createdAt: noHorario(s.data, s.horario.fim),
         })
@@ -1298,7 +1324,7 @@ async function main() {
       auditoria.push({
         acao: "EDITAR",
         entidade: "parametros",
-        descricao: "Parametrizações atualizadas.",
+        descricao: "Parametrizações do sistema alteradas.",
         alteracoes: { maxOficinasPorCrianca: { de: null, para: 4 } },
         usuarioId: COORD.id,
         createdAt: noHorario(INICIO, "10:00"),
